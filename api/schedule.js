@@ -1,8 +1,7 @@
 'use strict';
 // HMM Port-to-Port Schedule: 로그인 확인 후 지정된 항구 쌍을 조회합니다.
-const HMM_URL = 'https://dev-apigw.hmm21.com/gateway/ptp_Schedule/v1/port-to-port-schedule';
+const HMM_URL='https://dev-apigw.hmm21.com/gateway/ptp_Schedule/v1/port-to-port-schedule';
 const AUTH_URL='https://backend-beta-lemon.vercel.app/verifyToken';
-const {createHash}=require('crypto');
 function send(res,status,data){res.setHeader('Cache-Control','no-store');return res.status(status).json(data);}
 module.exports=async function(req,res){
  const allowed=(process.env.PASS_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);
@@ -21,7 +20,6 @@ module.exports=async function(req,res){
   const session=await response.json();if(!session.success)return send(res,401,{ok:false,error:'로그인 세션을 확인해 주세요.'});
  }catch{return send(res,502,{ok:false,error:'로그인 확인 서버에 연결하지 못했습니다.'});}
  const apiKey=process.env.HMM_API_KEY;if(!apiKey)return send(res,503,{ok:false,error:'HMM API 설정이 필요합니다.'});
- console.error('HMM token SHA-256',createHash('sha256').update(apiKey,'utf8').digest('hex'));
  const {from,to,startDate,weeks}=req.body||{};
  if(!['KRPUS','KRINC'].includes(from)||typeof to!=='string'||!/^[A-Z]{2}[A-Z0-9]{3}$/.test(to)||typeof startDate!=='string'||!/^\d{8}$/.test(startDate)||weeks!=='2')return send(res,400,{ok:false,error:'출항항, 도착항 또는 조회 기간을 확인해 주세요.'});
  const d=new Date(`${startDate.slice(0,4)}-${startDate.slice(4,6)}-${startDate.slice(6,8)}T00:00:00Z`);
