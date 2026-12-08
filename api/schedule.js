@@ -34,6 +34,10 @@ module.exports=async function(req,res){
     const exception=result?.Exception;
     console.error('HMM exception type',Array.isArray(exception)?'array':typeof exception);
     if(typeof exception==='string'){
+     let safe=exception;
+     for(const secret of [apiKey,apiKey.trim(),auth,auth.replace(/^Bearer\s+/i,''),encodeURIComponent(apiKey)].filter(Boolean)) safe=safe.split(secret).join('[REDACTED]');
+     safe=safe.replace(/(bearer\s+)[^\s,;"']+/gi,'$1[REDACTED]').replace(/((?:api[ _-]?key|access[ _-]?token)\s*[:=]\s*)[^\s,;"']+/gi,'$1[REDACTED]').replace(/[\r\n\t]/g,' ');
+     console.error('HMM exception diagnostic (redacted)',safe.slice(0,500));
      const s=exception.toLowerCase();
      const categories=[['expired',/expir/],['invalid',/invalid/],['missing',/missing|not provided|not found/],['denied',/denied|forbidden|unauthori[sz]ed/],['api_key',/api[ _-]?key/],['token',/token/],['ip',/\bip\b|ip address/],['subscription',/subscri|application|activat/]];
      console.error('HMM exception categories',categories.filter(([,pattern])=>pattern.test(s)).map(([label])=>label).join(',')||'unclassified');
