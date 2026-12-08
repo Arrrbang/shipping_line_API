@@ -28,7 +28,6 @@ module.exports=async function(req,res){
   const upstream=await fetch(HMM_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Gateway-APIKey':apiKey},body:JSON.stringify({fromLocationCode:from,receiveTermCode:'CY',toLocationCode:to,deliveryTermCode:'CY',periodDate:startDate,weekTerm:weeks,webSort:'D',webPriority:'A'}),signal:AbortSignal.timeout(25000)});
   if(!upstream.ok){
    let reason='';
-<<<<<<< HEAD
    try{
     const result=await upstream.json();
     const allowedReasons=['missingCredentials','invalidCredentials','expiredAccessToken','accessDenied','insufficientPermissions'];
@@ -41,40 +40,6 @@ module.exports=async function(req,res){
     const candidates=[result?.errors?.reason,result?.error?.reason,result?.reason,result?.code,exception?.reason,exception?.code,exception?.errorCode];
     reason=candidates.find(value=>allowedReasons.includes(value))||'';
    }catch{}
-=======
-  try {
-    const contentType = upstream.headers.get('content-type') || '';
-    console.error('HMM 응답 콘텐츠 유형:', contentType);
-  
-    const result = await upstream.json();
-  
-    // 값은 출력하지 않고 응답의 항목 이름만 확인합니다.
-    console.error('HMM 응답 항목:', Object.keys(result || {}));
-  
-    if (result?.errors && typeof result.errors === 'object') {
-      console.error('HMM errors 항목:', Object.keys(result.errors));
-    }
-  
-    const allowedReasons = [
-      'missingCredentials',
-      'invalidCredentials',
-      'expiredAccessToken',
-      'accessDenied',
-      'insufficientPermissions'
-    ];
-  
-    const candidates = [
-      result?.errors?.reason,
-      result?.error?.reason,
-      result?.reason,
-      result?.code
-    ];
-  
-    reason = candidates.find(value => allowedReasons.includes(value)) || '';
-  } catch {
-    console.error('HMM 응답을 JSON으로 읽지 못했습니다.');
-  }
->>>>>>> 699d700835d98562c799c4edb164a3ba006cf4a3
    console.error('HMM schedule error',upstream.status,reason);
    return send(res,502,{ok:false,error:`HMM 조회 실패 (${upstream.status})${reason?`: ${reason}`:''}`});
   }
