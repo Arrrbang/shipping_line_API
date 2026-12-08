@@ -33,6 +33,11 @@ module.exports=async function(req,res){
     const allowedReasons=['missingCredentials','invalidCredentials','expiredAccessToken','accessDenied','insufficientPermissions'];
     const exception=result?.Exception;
     console.error('HMM exception type',Array.isArray(exception)?'array':typeof exception);
+    if(typeof exception==='string'){
+     const s=exception.toLowerCase();
+     const categories=[['expired',/expir/],['invalid',/invalid/],['missing',/missing|not provided|not found/],['denied',/denied|forbidden|unauthori[sz]ed/],['api_key',/api[ _-]?key/],['token',/token/],['ip',/\bip\b|ip address/],['subscription',/subscri|application|activat/]];
+     console.error('HMM exception categories',categories.filter(([,pattern])=>pattern.test(s)).map(([label])=>label).join(',')||'unclassified');
+    }
     if(exception && typeof exception==='object' && !Array.isArray(exception)){
      const knownKeys=['code','reason','message','error','errorCode','errorMessage','type','name','details'];
      console.error('HMM exception known fields',knownKeys.filter(key=>Object.hasOwn(exception,key)).join(',')||'none');
