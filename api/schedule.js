@@ -26,7 +26,16 @@ module.exports=async function(req,res){
  if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10).replace(/-/g,'')!==startDate)return send(res,400,{ok:false,error:'조회 날짜를 확인해 주세요.'});
  try{
   const upstream=await fetch(HMM_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Gateway-APIKey':apiKey},body:JSON.stringify({fromLocationCode:from,receiveTermCode:'CY',toLocationCode:to,deliveryTermCode:'CY',periodDate:startDate,weekTerm:weeks,webSort:'D',webPriority:'A'}),signal:AbortSignal.timeout(25000)});
-  if(!upstream.ok){console.error('HMM schedule status',upstream.status);return send(res,502,{ok:false,error:`HMM 조회 실패 (${upstream.status})`});}
+  if(!upstream.ok){
+   let reason='';
+   try{
+    const result=await upstream.json();
+    const allowedReasons=['missingCredentials','invalidCredentials','expiredAccessToken','accessDenied','insufficientPermissions'];
+    if(allowedReasons.includes(result?.errors?.reason))reason=result.errors.reason;
+   }catch{}
+   console.error('HMM schedule error',upstream.status,reason);
+   return send(res,502,{ok:false,error:`HMM 조회 실패 (${upstream.status})${reason?`: ${reason}`:''}`});
+  }
   const data=await upstream.json();
   if(!Array.isArray(data.resultData))return send(res,502,{ok:false,error:'HMM 응답 형식을 확인할 수 없습니다.'});
   const schedules=data.resultData.map(x=>({departureDate:x.departureDate||'',arrivalDate:x.arrivalDate||'',cargoCutOffTime:x.cargoCutOffTime||'',loadingPortName:x.loadingPortName||'',dischargePortName:x.dischargePortName||'',transshipPortName:x.transshipPortName||'',totalTransitDay:x.totalTransitDay??'',vesselOperatorName:x.vesselOperatorName||'',vessels:Array.isArray(x.vessel)?x.vessel.map(v=>({vesselName:v.vesselName||'',voyageNumber:v.voyageNumber||'',loadPort:v.loadPort||'',dischargePort:v.dischargePort||''})):[]}));
