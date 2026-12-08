@@ -1,0 +1,35 @@
+'use strict';
+// HMM Port-to-Port Schedule: 로그인 확인 후 지정된 항구 쌍을 조회합니다.
+const HMM_URL='https://apigw.hmm21.com/gateway/ptp_Schedule/v1/port-to-port-schedule';
+const AUTH_URL='https://backend-beta-lemon.vercel.app/verifyToken';
+function send(res,status,data){res.setHeader('Cache-Control','no-store');return res.status(status).json(data);}
+module.exports=async function(req,res){
+ const allowed=(process.env.PASS_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);
+ const origin=req.headers.origin;
+ if(origin && !allowed.includes(origin)) return send(res,403,{ok:false,error:'허용되지 않은 접속 주소입니다.'});
+ if(origin){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');}
+ res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');
+ if(req.method==='OPTIONS')return res.status(204).end();
+ if(req.method!=='POST')return send(res,405,{ok:false,error:'허용되지 않은 요청입니다.'});
+ const auth=req.headers.authorization||'';
+ if(!/^Bearer \S+$/.test(auth))return send(res,401,{ok:false,error:'로그인이 필요합니다.'});
+ try{
+  const response=await fetch(AUTH_URL,{method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},signal:AbortSignal.timeout(12000)});
+  if(response.status===401||response.status===403)return send(res,401,{ok:false,error:'로그인 세션이 만료되었습니다.'});
+  if(!response.ok)return send(res,502,{ok:false,error:'로그인 확인 서버에 연결하지 못했습니다.'});
+  const session=await response.json();if(!session.success)return send(res,401,{ok:false,error:'로그인 세션을 확인해 주세요.'});
+ }catch{return send(res,502,{ok:false,error:'로그인 확인 서버에 연결하지 못했습니다.'});}
+ const apiKey=process.env.HMM_API_KEY;if(!apiKey)return send(res,503,{ok:false,error:'HMM API 설정이 필요합니다.'});
+ const {from,to,startDate,weeks}=req.body||{};
+ if(!['KRPUS','KRINC'].includes(from)||typeof to!=='string'||!/^[A-Z]{2}[A-Z0-9]{3}$/.test(to)||typeof startDate!=='string'||!/^\d{8}$/.test(startDate)||weeks!=='2')return send(res,400,{ok:false,error:'출항항, 도착항 또는 조회 기간을 확인해 주세요.'});
+ const d=new Date(`${startDate.slice(0,4)}-${startDate.slice(4,6)}-${startDate.slice(6,8)}T00:00:00Z`);
+ if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10).replace(/-/g,'')!==startDate)return send(res,400,{ok:false,error:'조회 날짜를 확인해 주세요.'});
+ try{
+  const upstream=await fetch(HMM_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Gateway-APIKey':apiKey},body:JSON.stringify({fromLocationCode:from,receiveTermCode:'CY',toLocationCode:to,deliveryTermCode:'CY',periodDate:startDate,weekTerm:weeks,webSort:'D',webPriority:'A'}),signal:AbortSignal.timeout(25000)});
+  if(!upstream.ok){console.error('HMM schedule status',upstream.status);return send(res,502,{ok:false,error:`HMM 조회 실패 (${upstream.status})`});}
+  const data=await upstream.json();
+  if(!Array.isArray(data.resultData))return send(res,502,{ok:false,error:'HMM 응답 형식을 확인할 수 없습니다.'});
+  const schedules=data.resultData.map(x=>({departureDate:x.departureDate||'',arrivalDate:x.arrivalDate||'',cargoCutOffTime:x.cargoCutOffTime||'',loadingPortName:x.loadingPortName||'',dischargePortName:x.dischargePortName||'',transshipPortName:x.transshipPortName||'',totalTransitDay:x.totalTransitDay??'',vesselOperatorName:x.vesselOperatorName||'',vessels:Array.isArray(x.vessel)?x.vessel.map(v=>({vesselName:v.vesselName||'',voyageNumber:v.voyageNumber||'',loadPort:v.loadPort||'',dischargePort:v.dischargePort||''})):[]}));
+  return send(res,200,{ok:true,from,to,startDate,schedules});
+ }catch(e){console.error('HMM schedule request failed',e.name);return send(res,502,{ok:false,error:'HMM 스케줄을 불러오지 못했습니다.'});}
+};
