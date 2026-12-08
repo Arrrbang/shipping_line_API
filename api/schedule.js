@@ -31,7 +31,14 @@ module.exports=async function(req,res){
    try{
     const result=await upstream.json();
     const allowedReasons=['missingCredentials','invalidCredentials','expiredAccessToken','accessDenied','insufficientPermissions'];
-    if(allowedReasons.includes(result?.errors?.reason))reason=result.errors.reason;
+    const exception=result?.Exception;
+    console.error('HMM exception type',Array.isArray(exception)?'array':typeof exception);
+    if(exception && typeof exception==='object' && !Array.isArray(exception)){
+     const knownKeys=['code','reason','message','error','errorCode','errorMessage','type','name','details'];
+     console.error('HMM exception known fields',knownKeys.filter(key=>Object.hasOwn(exception,key)).join(',')||'none');
+    }
+    const candidates=[result?.errors?.reason,result?.error?.reason,result?.reason,result?.code,exception?.reason,exception?.code,exception?.errorCode];
+    reason=candidates.find(value=>allowedReasons.includes(value))||'';
    }catch{}
    console.error('HMM schedule error',upstream.status,reason);
    return send(res,502,{ok:false,error:`HMM 조회 실패 (${upstream.status})${reason?`: ${reason}`:''}`});
