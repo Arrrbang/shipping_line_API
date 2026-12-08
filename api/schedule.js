@@ -25,7 +25,10 @@ module.exports=async function(req,res){
  const d=new Date(`${startDate.slice(0,4)}-${startDate.slice(4,6)}-${startDate.slice(6,8)}T00:00:00Z`);
  if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10).replace(/-/g,'')!==startDate)return send(res,400,{ok:false,error:'조회 날짜를 확인해 주세요.'});
  try{
-  const upstream=await fetch(HMM_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Gateway-APIKey':apiKey},body:JSON.stringify({fromLocationCode:from,receiveTermCode:'CY',toLocationCode:to,deliveryTermCode:'CY',periodDate:startDate,weekTerm:weeks,webSort:'D',webPriority:'A'}),signal:AbortSignal.timeout(25000)});
+  // HMM API 상세 화면의 query 파라미터 방식 테스트. 인증은 기존과 동일합니다.
+  const hmmUrl=new URL(HMM_URL);
+  hmmUrl.search=new URLSearchParams({fromLocationCode:from,receiveTermCode:'CY',toLocationCode:to,deliveryTermCode:'CY',periodDate:startDate,weekTerm:weeks,webSort:'D'}).toString();
+  const upstream=await fetch(hmmUrl,{method:'POST',headers:{'Content-Type':'application/json','X-Gateway-APIKey':apiKey},body:'{}',signal:AbortSignal.timeout(25000)});
   if(!upstream.ok){
    let reason='';
    try{
