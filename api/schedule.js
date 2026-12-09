@@ -1,6 +1,6 @@
 'use strict';
 // HMM Port-to-Port Schedule: 로그인 확인 후 지정된 항구 쌍을 조회합니다.
-const HMM_URL='https://dev-apigw.hmm21.com/gateway/ptp_Schedule/v1/port-to-port-schedule';
+const HMM_URL='https://apigw.hmm21.com/gateway/ptp_Schedule/v1/port-to-port-schedule';
 const AUTH_URL='https://backend-beta-lemon.vercel.app/verifyToken';
 function send(res,status,data){res.setHeader('Cache-Control','no-store');return res.status(status).json(data);}
 module.exports=async function(req,res){
